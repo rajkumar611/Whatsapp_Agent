@@ -1,6 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Send, Bot, User, Users, Shield, RefreshCw, Mic, MicOff, Radio } from 'lucide-react';
 
+const AUTO_SEND_TIMEOUT_MS = 5000;
+const MAX_RECORDING_MS = 30000;
+
 function formatTime(ts) {
   return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
@@ -43,6 +46,7 @@ export default function ChatView({ chat, onSend, blocked }) {
   };
 
   const autoSendTimerRef = useRef(null);
+  const maxDurationTimerRef = useRef(null);
   const inputRef = useRef('');
   const wakeTriggeredRef = useRef(false);
   const chatIdRef = useRef(chat?.id);
@@ -86,14 +90,15 @@ export default function ChatView({ chat, onSend, blocked }) {
         setListening(false);
         const clean = inputRef.current.trim();
         if (clean) { onSendRef.current(chatIdRef.current, clean); setInput(''); inputRef.current = ''; }
-      }, 5000);
+      }, AUTO_SEND_TIMEOUT_MS);
     };
 
-    rec.onend = () => { setListening(false); if (wakeModeRef.current) startWakeWordRef.current(); };
-    rec.onerror = () => { setListening(false); clearTimeout(autoSendTimerRef.current); if (wakeModeRef.current) startWakeWordRef.current(); };
+    rec.onend = () => { setListening(false); clearTimeout(maxDurationTimerRef.current); if (wakeModeRef.current) startWakeWordRef.current(); };
+    rec.onerror = () => { setListening(false); clearTimeout(autoSendTimerRef.current); clearTimeout(maxDurationTimerRef.current); if (wakeModeRef.current) startWakeWordRef.current(); };
 
     rec.start();
     setListening(true);
+    maxDurationTimerRef.current = setTimeout(() => rec.stop(), MAX_RECORDING_MS);
   };
 
   startWakeWordRef.current = () => {
@@ -141,6 +146,7 @@ export default function ChatView({ chat, onSend, blocked }) {
     wakeRef.current?.stop();
     recognitionRef.current?.stop();
     clearTimeout(autoSendTimerRef.current);
+    clearTimeout(maxDurationTimerRef.current);
   }, []);
 
   useEffect(() => {
@@ -176,7 +182,7 @@ export default function ChatView({ chat, onSend, blocked }) {
           <p className="text-xs text-slate-500">{chat.type === 'group' ? 'Group • @mention to trigger AI' : 'Personal contact'}</p>
         </div>
         <div className="ml-auto flex items-center gap-2">
-          <button onClick={handleRefresh} title="Refresh messages" className="p-1.5 hover:bg-surface-3 rounded-lg text-slate-400 hover:text-white transition-colors">
+          <button onClick={handleRefresh} disabled={refreshing} title="Refresh messages" className="p-1.5 hover:bg-surface-3 rounded-lg text-slate-400 hover:text-white transition-colors disabled:opacity-50">
             <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
           </button>
           <button

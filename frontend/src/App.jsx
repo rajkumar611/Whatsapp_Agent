@@ -7,7 +7,7 @@ import Settings from './components/Settings';
 import StatsBar from './components/StatsBar';
 
 export default function App() {
-  const { status, chats, stats, whitelist } = useSocket();
+  const { status, chats, stats, whitelist, markRead } = useSocket();
   const [selectedChat, setSelectedChat] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
   const [sendError, setSendError] = useState('');
@@ -37,36 +37,44 @@ export default function App() {
   }, [selectedChat?.id, status.status]);
 
   const handleConnect = async () => {
-    await fetch('/api/connect', { method: 'POST' });
+    await fetch('/api/connect', { method: 'POST' }).catch(() => {});
   };
 
   const handleDisconnect = async () => {
     if (!confirm('Disconnect your WhatsApp? Session will be wiped.')) return;
-    await fetch('/api/disconnect', { method: 'POST' });
+    await fetch('/api/disconnect', { method: 'POST' }).catch(() => {});
     setConnectionInfo(null);
     setSelectedChat(null);
   };
 
   const handleSend = async (chatId, message) => {
     setSendError('');
-    const res = await fetch('/api/send', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chatId, message }),
-    });
-    const data = await res.json();
-    if (!data.ok) setSendError(data.reason);
+    try {
+      const res = await fetch('/api/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chatId, message }),
+      });
+      const data = await res.json();
+      if (!data.ok) setSendError(data.reason);
+    } catch {
+      setSendError('Network error — check backend');
+    }
   };
 
   const handleAdd = async (chatId, type, cb) => {
-    const res = await fetch('/api/whitelist/add', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chatId, type }),
-    });
-    const data = await res.json();
-    if (!data.ok) cb(data.reason);
-    else cb(null);
+    try {
+      const res = await fetch('/api/whitelist/add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chatId, type }),
+      });
+      const data = await res.json();
+      if (!data.ok) cb(data.reason);
+      else cb(null);
+    } catch {
+      cb('Network error');
+    }
   };
 
   const handleRemove = async (chatId) => {
@@ -74,7 +82,7 @@ export default function App() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ chatId }),
-    });
+    }).catch(() => {});
   };
 
   const handleConfigChange = async (chatId, config) => {
@@ -82,11 +90,11 @@ export default function App() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ chatId, ...config }),
-    });
+    }).catch(() => {});
   };
 
   const handleToggleGlobal = async () => {
-    await fetch('/api/whitelist/toggle-global', { method: 'POST' });
+    await fetch('/api/whitelist/toggle-global', { method: 'POST' }).catch(() => {});
   };
 
   const isConnected = status.status === 'connected';
@@ -101,7 +109,7 @@ export default function App() {
             <Sidebar
               chats={chats}
               selectedChat={selectedChat}
-              onSelectChat={chat => { setSelectedChat(chat); setSendError(''); }}
+              onSelectChat={chat => { setSelectedChat(chat); setSendError(''); markRead(chat.id); }}
               whitelist={whitelist}
               connectionInfo={connectionInfo}
               onDisconnect={handleDisconnect}

@@ -9,7 +9,8 @@ export function useSocket() {
   const [whitelist, setWhitelist] = useState(null);
 
   useEffect(() => {
-    socketRef.current = io('http://localhost:3001');
+    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+    socketRef.current = io(apiUrl);
     const s = socketRef.current;
 
     s.on('status', setStatus);
@@ -29,5 +30,9 @@ export function useSocket() {
     return () => s.disconnect();
   }, []);
 
-  return { status, chats, stats, whitelist, socket: socketRef.current };
+  const markRead = (chatId) => {
+    setChats(prev => prev.map(c => c.id === chatId ? { ...c, unread: 0 } : c));
+  };
+
+  return { status, chats, stats, whitelist, socket: socketRef.current, markRead };
 }

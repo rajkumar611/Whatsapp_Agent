@@ -16,10 +16,17 @@ Never discuss politics, religion, or sensitive/offensive topics.
 If unsure what to say, respond with a brief friendly acknowledgement.
 Maximum reply length: 300 characters.`;
 
+function sanitizePrompt(text) {
+  if (!text || typeof text !== 'string') return '';
+  // Strip to 200 chars, remove newlines to prevent prompt injection
+  return text.replace(/[\r\n]+/g, ' ').trim().slice(0, 200);
+}
+
 async function generateReply(incomingMessage, contactName, customPrompt = '') {
   try {
-    const systemPrompt = customPrompt
-      ? `${SYSTEM_PROMPT}\n\nAdditional context: ${customPrompt}`
+    const safePrompt = sanitizePrompt(customPrompt);
+    const systemPrompt = safePrompt
+      ? `${SYSTEM_PROMPT}\n\nAdditional context: ${safePrompt}`
       : SYSTEM_PROMPT;
 
     const response = await getClient().messages.create({
@@ -36,8 +43,8 @@ async function generateReply(incomingMessage, contactName, customPrompt = '') {
 
     return response.content[0].text.trim();
   } catch (err) {
-    console.error('[AI] Claude API error:', err.message);
-    return null; // governance: skip auto-reply if AI is unreachable
+    console.error('[AI] Claude API error:', err.status || err.name || 'unknown');
+    return null;
   }
 }
 

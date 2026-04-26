@@ -4,6 +4,7 @@ import { Plus, Trash2, Bot, Users, User, X, Shield, ToggleLeft, ToggleRight, Che
 function ContactRow({ chatId, type, whitelist, onRemove, onConfigChange }) {
   const config = whitelist?.contacts?.[chatId] || {};
   const [expanded, setExpanded] = useState(false);
+  const [promptText, setPromptText] = useState(config.customPrompt || '');
   const label = chatId.replace('@c.us', '').replace('@g.us', '');
 
   return (
@@ -37,8 +38,9 @@ function ContactRow({ chatId, type, whitelist, onRemove, onConfigChange }) {
             <label className="text-xs text-slate-400 block mb-1">Custom AI prompt (optional)</label>
             <textarea
               rows={2}
-              defaultValue={config.customPrompt || ''}
-              onBlur={e => onConfigChange(chatId, { ...config, customPrompt: e.target.value })}
+              value={promptText}
+              onChange={e => setPromptText(e.target.value)}
+              onBlur={() => onConfigChange(chatId, { ...config, customPrompt: promptText })}
               placeholder="e.g. Reply in Tamil language. Keep it casual."
               className="w-full bg-surface-1 border border-surface-3 rounded-lg px-3 py-2 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-accent-green/50 resize-none"
             />
@@ -155,7 +157,7 @@ export default function Settings({ whitelist, onClose, onToggleGlobal, onAdd, on
                         onChange={e => setSelectedGroup(e.target.value)}
                         className="flex-1 bg-surface-2 border border-surface-3 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-accent-green/50"
                       >
-                        <option value="">— Select a group —</option>
+                        <option value="">{loadingGroups ? 'Loading groups...' : '— Select a group —'}</option>
                         {groups.map(g => (
                           <option key={g.id} value={g.id}>{g.name}</option>
                         ))}

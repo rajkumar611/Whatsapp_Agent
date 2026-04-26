@@ -8,16 +8,20 @@ const qrcode = require('qrcode');
 const governance = require('./governance');
 const { generateReply } = require('./ai');
 
+const ALLOWED_ORIGINS = ['http://localhost:3000', 'http://localhost:3001'];
+
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server, { cors: { origin: '*' } });
+const io = new Server(server, { cors: { origin: ALLOWED_ORIGINS } });
 
-app.use(cors());
+app.use(cors({ origin: ALLOWED_ORIGINS }));
 app.use(express.json());
 
 // In-memory chat store
 const chats = {};
 const lidMap = {}; // maps WA @lid/@c.us actual ID → whitelist phone@c.us ID
+const pendingReplies = {}; // prevents duplicate auto-replies per chat
+const MAX_MESSAGES_PER_CHAT = 200;
 let waClient = null;
 let connectionStatus = 'disconnected'; // disconnected | qr | connecting | connected
 let currentQR = null;
@@ -33,6 +37,10 @@ function pushMessage(chatId, msg) {
   const chat = chats[chatId];
   if (!chat) return;
   chat.messages.push(msg);
+  // Cap memory — keep last MAX_MESSAGES_PER_CHAT messages
+  if (chat.messages.length > MAX_MESSAGES_PER_CHAT) {
+    chat.messages = chat.messages.slice(-MAX_MESSAGES_PER_CHAT);
+  }
   if (msg.fromMe === false) chat.unread++;
   io.emit('message', { chatId, message: msg });
   io.emit('chats', Object.values(chats));
@@ -96,7 +104,7 @@ function initWhatsApp() {
       const chatId = lidMap[rawId] || rawId;
       const sendId = rawId; // always send using the actual WA ID
 
-      const name = isGroup ? chat.name : (contact.pushname || contact.number);
+      const name = isGroup ? (chat.name || 'Unknown Group') : (contact.pushname || contact.number || 'Unknown');
       console.log(`[MSG] From ${chatId} (${name}): ${msg.body}`);
 
     const chatData = getOrCreateChat(chatId, name, isGroup ? 'group' : 'personal');
@@ -136,7 +144,10 @@ function initWhatsApp() {
       return;
     }
 
+    if (pendingReplies[chatId]) { console.log(`[AUTO] Skipped: reply already pending for ${chatId}`); return; }
+
     console.log(`[AUTO] Triggering reply to ${chatId} in 3-8s...`);
+    pendingReplies[chatId] = true;
     const delay = governance.getHumanDelay();
     setTimeout(async () => {
       try {
@@ -159,6 +170,8 @@ function initWhatsApp() {
         io.emit('stats', governance.getStats());
       } catch (err) {
         console.error('[WA] Auto-reply failed:', err.message);
+      } finally {
+        delete pendingReplies[chatId];
       }
     }, delay);
     } catch (err) {
@@ -236,6 +249,8 @@ app.post('/api/disconnect', async (req, res) => {
 app.post('/api/send', async (req, res) => {
   const { chatId, message } = req.body;
   if (!chatId || !message) return res.status(400).json({ ok: false, reason: 'Missing chatId or message' });
+  if (!governance.isValidChatId(chatId)) return res.status(400).json({ ok: false, reason: 'Invalid chat ID format' });
+  if (typeof message !== 'string' || message.trim().length === 0) return res.status(400).json({ ok: false, reason: 'Empty message' });
   if (!waClient) return res.status(400).json({ ok: false, reason: 'WhatsApp not connected' });
 
   const check = governance.canSendMessage(chatId, false);
@@ -350,9 +365,11 @@ app.post('/api/whitelist/remove', (req, res) => {
 
 app.post('/api/whitelist/contact-config', (req, res) => {
   const { chatId, autoReply, customPrompt } = req.body;
+  if (!chatId || !governance.isValidChatId(chatId)) return res.status(400).json({ ok: false, reason: 'Invalid chat ID' });
   const wl = governance.loadWhitelist();
   if (!wl.contacts) wl.contacts = {};
-  wl.contacts[chatId] = { autoReply, customPrompt };
+  const safePrompt = typeof customPrompt === 'string' ? customPrompt.replace(/[\r\n]+/g, ' ').trim().slice(0, 200) : '';
+  wl.contacts[chatId] = { autoReply: autoReply !== false, customPrompt: safePrompt };
   governance.saveWhitelist(wl);
   io.emit('whitelist', wl);
   res.json({ ok: true });
