@@ -1,79 +1,106 @@
 # Setup Guide
 
+## After cloning the repo
+
+These files are excluded from git and must be created manually:
+
+| Missing file | What to do |
+|---|---|
+| `backend/.env` | Copy from `.env.example` and add your API key |
+| `backend/config/whitelist.json` | Copy from `whitelist.example.json` |
+| `backend/node_modules/` | Run `npm install` inside `backend/` |
+| `frontend/node_modules/` | Run `npm install` inside `frontend/` |
+| `backend/session/` | Auto-created when you scan the QR code |
+| `backend/logs/` | Auto-created when first message is sent |
+
+---
+
 ## Prerequisites
-- Node.js 18+ installed
-- An Anthropic API key (get one at console.anthropic.com)
+- Node.js 18+
+- Google Chrome or Chromium (used by Puppeteer for WhatsApp Web)
+- An Anthropic API key — get one at https://console.anthropic.com
+
+---
 
 ## Step 1 — Install dependencies
 
 ```bash
-cd C:\Users\QBE\whatsapp-agent\backend
-npm install
-
-cd C:\Users\QBE\whatsapp-agent\frontend
-npm install
+cd backend && npm install
+cd ../frontend && npm install
 ```
 
-## Step 2 — Add your API key
+---
+
+## Step 2 — Create your .env file
 
 ```bash
-cd C:\Users\QBE\whatsapp-agent\backend
-copy .env.example .env
+cd backend
+copy .env.example .env        # Windows
+# cp .env.example .env        # Mac/Linux
 ```
 
-Edit `.env` and paste your Anthropic API key:
+Edit `backend/.env`:
 ```
 ANTHROPIC_API_KEY=sk-ant-xxxxxxxxxxxx
 PORT=3001
 ```
 
-## Step 3 — Start the backend
+---
+
+## Step 3 — Create your whitelist file
 
 ```bash
-cd C:\Users\QBE\whatsapp-agent\backend
+cd backend/config
+copy whitelist.example.json whitelist.json        # Windows
+# cp whitelist.example.json whitelist.json        # Mac/Linux
+```
+
+---
+
+## Step 4 — Start the backend
+
+```bash
+cd backend
 npm run dev
 ```
 
-## Step 4 — Start the frontend (new terminal)
+---
+
+## Step 5 — Start the frontend (new terminal)
 
 ```bash
-cd C:\Users\QBE\whatsapp-agent\frontend
+cd frontend
 npm run dev
 ```
 
-## Step 5 — Open the UI
+---
 
-Visit: http://localhost:3000
+## Step 6 — Connect WhatsApp
 
-Click **Connect WhatsApp**, then scan the QR code from your phone:
-- WhatsApp → Settings → Linked Devices → Link a Device
+Visit **http://localhost:3000**
 
-## Step 6 — Add your contacts
+Click **Connect WhatsApp** → scan the QR code from your phone:
+> WhatsApp → Settings → Linked Devices → Link a Device
 
-1. Click the **Settings** icon (gear) in the top-left
-2. Add phone numbers to the whitelist (e.g. `+919876543210`)
-3. Add group IDs if needed (find group ID from WhatsApp Web URL)
-4. Toggle auto-reply per contact as desired
+---
+
+## Step 7 — Add contacts to whitelist
+
+1. Click the **Settings** (gear) icon
+2. Add phone numbers in international format e.g. `+919876543210`
+3. For groups — use the dropdown to pick from your real WhatsApp groups
+4. Click **Save & Close**
 
 ---
 
 ## Emergency Disconnect
 
-**Via UI:** Click the logout icon in the sidebar header
+**Via UI:** Click the logout icon in the sidebar
 
 **Via CLI:**
 ```bash
-cd C:\Users\QBE\whatsapp-agent\backend
+cd backend
 npm run disconnect
 ```
 
-This wipes your session and fully delinks your number.
-
----
-
-## Finding WhatsApp Group IDs
-
-1. Open WhatsApp Web (web.whatsapp.com) in a browser
-2. Open the group
-3. Copy the ID from the URL — it looks like `120363XXXXXXXXXX@g.us`
-4. Paste that into Settings → Add to Whitelist (Group)
+This wipes your session and fully delinks your WhatsApp number.
