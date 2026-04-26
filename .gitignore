@@ -1,0 +1,23 @@
+# Environment — contains API keys
+backend/.env
+
+# WhatsApp session — contains your account auth
+backend/session/
+
+# WhatsApp Web JS cache
+backend/.wwebjs_cache/
+backend/.wwebjs_auth/
+
+# Audit logs — contain real phone numbers and message content
+backend/logs/
+
+# Dependencies
+backend/node_modules/
+frontend/node_modules/
+
+# Build output
+frontend/dist/
+
+# OS
+.DS_Store
+Thumbs.db
