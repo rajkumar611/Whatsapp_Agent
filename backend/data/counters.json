@@ -1,0 +1,14 @@
+{
+  "hourly": {
+    "count": 5,
+    "resetAt": 1777205223590
+  },
+  "daily": {
+    "count": 5,
+    "resetAt": 1777288023590
+  },
+  "perContact": {
+    "919840038985@c.us": 2
+  },
+  "lastSentAt": 1777202133123
+}
