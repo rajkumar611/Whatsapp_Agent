@@ -11,6 +11,9 @@ backend/.wwebjs_auth/
 # Audit logs — contain real phone numbers and message content
 backend/logs/
 
+# Whitelist — contains real phone numbers
+backend/config/whitelist.json
+
 # Dependencies
 backend/node_modules/
 frontend/node_modules/
